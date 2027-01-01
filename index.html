@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html>
-<body style="margin:0; overflow:hidden; background:#0d0e1a; touch-action:none;">
+<body style="margin:0; overflow:hidden; background:#181c28; touch-action:none; font-family:monospace;">
 <canvas id="c" style="width:100vw; height:100vh; image-rendering:pixelated; display:block;"></canvas>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d');
-const P = 4; // Pixel size (bigger = chunkier retro pixels)
+const P = 5;
 function resize() {
   c.width = Math.floor(innerWidth / P);
   c.height = Math.floor(innerHeight / P);
@@ -12,162 +12,134 @@ function resize() {
 resize();
 window.addEventListener('resize', resize);
 
-let angle = 0;
+// Hand-crafted pixel art grid (Y=Yellow, L=Light Yellow, B=Black, R=Red, W=White, T=Tail Brown)
+const baseSprite = [
+  "..BB..........BB..",
+  ".BYYB........BYYB.",
+  ".BYYYB......BYYYB.",
+  "..BYYYBBBBBBYYYB..",
+  "..BYYYYYYYYYYYYB..",
+  ".BYYYYYYYYYYYYYYB.",
+  ".BYYBBYYYYYYBBYYB.",
+  ".BYYBWYYYYYYBWYYB.",
+  ".BYYYYYYBBYYYYYYB.",
+  ".BYRRYYYYYYYYRRYB.",
+  ".BYRRYYBYYBYYRRYB.",
+  "..BYYYYYBBYYYYYB..",
+  "...BBBBYYYYBBBB...",
+  "..BYYYYYYYYYYYYB..",
+  ".BYYYYYYYYYYYYYYB.",
+  ".BYYYYYYYYYYYYYYB.",
+  ".BYYYYYYYYYYYYYYB.",
+  "..BYYYYYYYYYYYYB..",
+  "...BBBB....BBBB...",
+  "..BYYYYB..BYYYYB.."
+];
+
+const colors = { Y:'#ffd000', L:'#fff066', B:'#111111', R:'#ff2a2a', W:'#ffffff', T:'#6b3e11' };
+
+let waveTimer = 0;
 let bolts = [];
 
-function shootBolt(tx, ty) {
-  const cx = c.width / 2, cy = c.height / 2 - 10;
-  bolts.push({ sx: cx, sy: cy + 4, tx: tx / P, ty: ty / P, life: 16 });
-}
-window.addEventListener('pointerdown', e => shootBolt(e.clientX, e.clientY));
+window.addEventListener('pointerdown', e => {
+  waveTimer = 24; // Wave hand for 24 frames when touched!
+  const cx = Math.floor(c.width / 2);
+  const cy = Math.floor(c.height / 2 - 14);
+  bolts.push({ sx: cx - 12, sy: cy + 2, tx: e.clientX / P, ty: e.clientY / P, life: 14 });
+});
 
-// Helper to draw crisp integer pixel blocks
-function px(x, y, w, h, color) {
-  ctx.fillStyle = color;
+function px(x, y, w, h, col) {
+  ctx.fillStyle = col;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-function drawPixelLightning(sx, sy, tx, ty) {
+function drawLightning(sx, sy, tx, ty) {
   let x = sx, y = sy;
-  for (let i = 1; i <= 12; i++) {
-    const t = i / 12;
-    const nx = sx + (tx - sx) * t + (Math.random() - 0.5) * 14;
-    const ny = sy + (ty - sy) * t + (Math.random() - 0.5) * 14;
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    const nx = sx + (tx - sx) * t + (Math.random() - 0.5) * 12;
+    const ny = sy + (ty - sy) * t + (Math.random() - 0.5) * 12;
     const steps = Math.max(Math.abs(nx - x), Math.abs(ny - y));
     for (let s = 0; s <= steps; s++) {
       const ix = x + (nx - x) * (s / Math.max(1, steps));
       const iy = y + (ny - y) * (s / Math.max(1, steps));
       px(ix - 1, iy - 1, 3, 3, '#ffaa00');
-      px(ix, iy, 2, 2, '#ffff66');
+      px(ix, iy, 2, 2, '#ffff88');
     }
     x = nx; y = ny;
   }
 }
 
-function drawTail(cx, cy, side) {
-  const dir = side >= 0 ? 1 : -1;
-  const w = Math.max(0.3, Math.abs(side));
-  const bx = cx - dir * 8;
-  const by = cy + 20;
-
-  // Pixel jagged lightning bolt tail
-  const segs = [
-    [0, 0, 6, 4, '#6b3e11'],
-    [4, -4, 7, 5, '#ffd000'],
-    [2, -8, 8, 5, '#ffd000'],
-    [7, -13, 9, 6, '#ffd000'],
-    [4, -18, 10, 6, '#ffd000'],
-    [9, -24, 12, 7, '#fff04d']
-  ];
-  segs.forEach(([ox, oy, sw, sh, col]) => {
-    const rx = bx + ox * dir * w - (dir < 0 ? sw * w : 0);
-    px(rx - 1, by + oy - 1, sw * w + 2, sh + 2, '#111');
-    px(rx, by + oy, sw * w, sh, col);
-  });
-}
-
 function draw() {
-  px(0, 0, c.width, c.height, '#0d0e1a');
-  angle += 0.04;
+  px(0, 0, c.width, c.height, '#181c28');
 
   const cx = Math.floor(c.width / 2);
-  const cy = Math.floor(c.height / 2 - 8);
-  const spin = Math.cos(angle);
-  const side = Math.sin(angle);
-  const bounce = Math.round(Math.sin(angle * 4) * 1.5); // Idle pixel bounce
+  const cy = Math.floor(c.height / 2 - 14);
+  const ox = cx - 9;
+  const oy = cy - 10;
 
-  // Pixel floor shadow
-  px(cx - 18, cy + 40, 36, 4, '#05060c');
+  // Ground shadow
+  px(cx - 11, oy + 19, 22, 3, '#0e1118');
 
-  // Tail behind when facing front
-  if (spin >= 0) drawTail(cx, cy + bounce, side);
-
-  // Feet
-  [-1, 1].forEach(s => {
-    const fx = cx + (s * 10 + side * 3) * spin;
-    px(fx - 5, cy + 36, 10, 5, '#111');
-    px(fx - 4, cy + 37, 8, 3, '#e6b800');
+  // Zig-zag tail on the right
+  const tail = [
+    [16,14,'T'],[17,14,'T'],[17,13,'Y'],[18,13,'Y'],[18,12,'Y'],
+    [19,12,'Y'],[19,11,'Y'],[18,10,'Y'],[19,10,'Y'],[20,10,'Y'],
+    [20,9,'Y'],[21,9,'Y'],[21,8,'L'],[22,8,'L'],[22,7,'L']
+  ];
+  tail.forEach(([tx, ty, k]) => {
+    px(ox + tx - 1, oy + ty - 1, 3, 3, '#111');
+  });
+  tail.forEach(([tx, ty, k]) => {
+    px(ox + tx, oy + ty, 2, 2, colors[k]);
   });
 
-  // Body (pixelated pear shape + outline)
-  px(cx - 16, cy + 8 + bounce, 32, 28, '#111');
-  px(cx - 18, cy + 14 + bounce, 36, 18, '#111');
-  px(cx - 15, cy + 9 + bounce, 30, 26, '#ffd000');
-  px(cx - 17, cy + 15 + bounce, 34, 16, '#ffd000');
-  // Highlight pixel patch
-  px(cx - 11, cy + 12 + bounce, 6, 10, '#fff04d');
-
-  // Brown back stripes when spun around
-  if (spin < 0.2) {
-    const bw = Math.round(14 * Math.min(1, (0.2 - spin) * 1.4));
-    const bx = cx - bw / 2 - side * 4;
-    px(bx, cy + 15 + bounce, bw, 3, '#6b3e11');
-    px(bx - 1, cy + 23 + bounce, bw + 2, 3, '#6b3e11');
-  }
-
-  // Animated waving hands!
-  [-1, 1].forEach(s => {
-    const ax = cx + (s * 16 + side * 4) * spin;
-    const wave = Math.round(Math.sin(angle * 5 + s) * 3); // Hands wave up and down!
-    const ay = cy + 14 + bounce + wave;
-    px(ax - 4, ay - 1, 8, 10, '#111');
-    px(ax - 3, ay, 6, 8, '#ffd000');
-    px(ax - 2, ay + 1, 3, 3, '#fff04d');
-  });
-
-  // Ears + black tips
-  [-1, 1].forEach(s => {
-    const ex = cx + s * 13 * spin;
-    const earTilt = s * 4 * spin;
-    for (let i = 0; i < 6; i++) {
-      const py = cy - 15 - i * 3 + bounce;
-      const pxPos = ex + (earTilt * i) / 5;
-      const col = i >= 4 ? '#111' : '#ffd000';
-      px(pxPos - 3, py - 1, 6, 5, '#111');
-      if (i < 4) px(pxPos - 2, py, 4, 3, col);
+  // Draw main pixel grid
+  for (let r = 0; r < baseSprite.length; r++) {
+    for (let col = 0; col < baseSprite[r].length; col++) {
+      const ch = baseSprite[r][col];
+      if (ch !== '.') {
+        // Make cheeks glow yellow when touched!
+        const cHex = (ch === 'R' && waveTimer > 0) ? '#ffff55' : colors[ch];
+        px(ox + col, oy + r, 1, 1, cHex);
+      }
     }
-  });
-
-  // Head
-  px(cx - 17, cy - 14 + bounce, 34, 24, '#111');
-  px(cx - 19, cy - 10 + bounce, 38, 16, '#111');
-  px(cx - 16, cy - 13 + bounce, 32, 22, '#ffd000');
-  px(cx - 18, cy - 9 + bounce, 36, 14, '#ffd000');
-  px(cx - 12, cy - 11 + bounce, 8, 5, '#fff04d');
-
-  // Face (when facing front)
-  if (spin > -0.15) {
-    const fScale = Math.max(0.25, spin);
-    [-1, 1].forEach(s => {
-      // Pixel Eyes
-      const ex = cx + (s * 7 + side * 4) * spin;
-      const ew = Math.max(2, Math.round(4 * fScale));
-      px(ex - ew / 2, cy - 6 + bounce, ew, 5, '#111');
-      px(ex - ew / 2, cy - 6 + bounce, Math.max(1, ew - 2), 2, '#fff');
-
-      // Pixel Cheeks (flash yellow when shooting lightning!)
-      const chx = cx + (s * 12 + side * 3) * spin;
-      const cw = Math.max(2, Math.round(5 * fScale));
-      px(chx - cw / 2, cy + 1 + bounce, cw, 4, bolts.length > 0 ? '#ffff66' : '#ff2a2a');
-    });
-
-    // Pixel Nose & 'w' Smile
-    const mx = cx + side * 3 * spin;
-    px(mx - 1, cy - 2 + bounce, 2, 1, '#111');
-    px(mx - 3 * fScale, cy + 1 + bounce, 2, 1, '#111');
-    px(mx - 1, cy + 2 + bounce, 2, 1, '#111');
-    px(mx + 2 * fScale, cy + 1 + bounce, 2, 1, '#111');
   }
 
-  // Tail in front when turned around
-  if (spin < 0) drawTail(cx, cy + bounce, side);
+  // Right arm (resting)
+  px(ox + 15, oy + 13, 3, 4, '#111');
+  px(ox + 15, oy + 14, 2, 2, '#ffd000');
 
-  // Active pixel thunderbolts
+  // Left arm (waves up and down when touched!)
+  const waving = waveTimer > 0 && Math.floor(waveTimer / 4) % 2 === 0;
+  if (waving) {
+    // Hand raised up!
+    px(ox - 1, oy + 9, 3, 5, '#111');
+    px(ox, oy + 10, 2, 3, '#ffd000');
+  } else {
+    // Hand resting down
+    px(ox, oy + 13, 3, 4, '#111');
+    px(ox + 1, oy + 14, 2, 2, '#ffd000');
+  }
+
+  if (waveTimer > 0) waveTimer--;
+
+  // Active lightning bolts
   bolts = bolts.filter(b => b.life > 0);
   bolts.forEach(b => {
-    drawPixelLightning(b.sx, b.sy, b.tx, b.ty);
+    drawLightning(b.sx, b.sy, b.tx, b.ty);
     b.life--;
   });
+
+  // Retro Game Boy text box at bottom
+  const bx = 6, by = c.height - 26, bw = c.width - 12, bh = 20;
+  px(bx, by, bw, bh, '#ffffff');
+  px(bx + 1, by + 1, bw - 2, bh - 2, '#111111');
+  px(bx + 2, by + 2, bw - 4, bh - 4, '#f8f8f8');
+
+  ctx.fillStyle = '#111111';
+  ctx.font = 'bold 5px monospace';
+  ctx.fillText(waveTimer > 0 ? 'PIKACHU used THUNDERBOLT!' : 'Tap anywhere to interact!', bx + 6, by + 11);
 
   requestAnimationFrame(draw);
 }
@@ -175,4 +147,3 @@ draw();
 </script>
 </body>
 </html>
-
