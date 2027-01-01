@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<body style="margin:0; overflow:hidden; background:#111122;">
+<script src="https://cloudflare.com"></script>
+<script>
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  // Lighting so 3D shapes look solid
+  const light = new THREE.DirectionalLight(0xffffff, 1);
+  light.position.set(3, 5, 5);
+  scene.add(light);
+  scene.add(new THREE.AmbientLight(0x606060));
+
+  // Group all Pikachu parts together so they spin as one
+  const pikachu = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xff2222 });
+
+  // Head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1.4, 32, 32), yellow);
+  pikachu.add(head);
+
+  // Ears + Black Tips
+  [-0.7, 0.7].forEach((side, i) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 16), yellow);
+    ear.position.set(side * 1.4, 1.7, 0);
+    ear.rotation.z = side * -0.5;
+    pikachu.add(ear);
+
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 16), black);
+    tip.position.set(side * 1.85, 2.35, 0);
+    tip.rotation.z = side * -0.5;
+    pikachu.add(tip);
+  });
+
+  // Eyes & Red Cheeks
+  [-0.5, 0.5].forEach(side => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), black);
+    eye.position.set(side, 0.2, 1.25);
+    pikachu.add(eye);
+
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), red);
+    cheek.position.set(side * 1.7, -0.35, 1.1);
+    pikachu.add(cheek);
+  });
+
+  scene.add(pikachu);
+  camera.position.z = 5;
+
+  // Spin it!
+  function animate() {
+    requestAnimationFrame(animate);
+    pikachu.rotation.y += 0.02;
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+</body>
+</html>
